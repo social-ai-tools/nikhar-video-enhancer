@@ -5,6 +5,11 @@ Upscales, cleans and sharpens video on your own device. No account, no uploads, 
 - **In the browser** (Windows, Mac, Android): https://nikhar-video-enhancer.netlify.app (files in `web/`). Needs a browser with WebGPU, such as current Chrome or Edge.
 - **Mac app**: [download](downloads/Nikhar-mac.zip). It is not notarised by Apple, so the first launch must be allowed in System Settings > Privacy & Security.
 
+## Instagram Reel preset
+One click sets everything: natural AI detail, colours held to the source, clean-up measured per clip, and a file inside [Meta's published Reels limits](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media.md): up to 1080×1920, H.264 (HEVC for HDR), about 20 Mb/s with a 25 Mb/s ceiling, constant frame rate, closed GOP, under 300 MB.
+
+Instagram re-encodes every upload, and no export setting prevents that. The preset gives it the best file to start from.
+
 ## Mac app features
 
 - **Detail AI**: Real-ESRGAN compact network on the Apple Neural Engine
@@ -29,7 +34,7 @@ Serve the `web/` folder with any static server: `python3 -m http.server -d web`.
 ## Command line
     Nikhar.app/Contents/MacOS/Nikhar --cli in.mp4 --preset "4K Enhance" --out folder
 
-Options: `--engine turbo|detail|natural`, `--size "4K"`, `--codec "H.264"`, `--fps 60`, `--slow 2`, `--best`, `--auto`, `--denoise 0.3`, `--preview 2.5`
+Options: `--engine turbo|detail|natural`, `--size "4K"`, `--codec "H.264"`, `--fps 60`, `--slow 2`, `--best`, `--auto`, `--denoise 0.3`, `--preview 2.5`, `--set sharpen=0.3,grain=0`
 
 `tools/check.py source output [slow-motion factor]` compares every exported frame with the source.
 
