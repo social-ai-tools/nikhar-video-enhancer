@@ -89,3 +89,12 @@ kernel void diffK(texture2d<float> a [[texture(0)]], texture2d<float> b [[textur
   float s=0, t=0; for(int y=0;y<8;y++)for(int x=0;x<8;x++){ uint2 q=g*8+uint2(x,y); float d=abs(a.read(q).r-b.read(q).r); s+=d; t=max(t,d);} s/=64;
   atomic_fetch_add_explicit(&r[0],uint(s*65535/16),memory_order_relaxed); atomic_fetch_max_explicit(&r[1],uint(s*65535),memory_order_relaxed); atomic_fetch_max_explicit(&r[2],uint(t*65535),memory_order_relaxed);
 }
+
+// moves the wide-area colour and brightness of the result back to the source, leaving fine detail alone
+kernel void lockK(texture2d<float> i [[texture(0)]], texture2d<float> want [[texture(1)]], texture2d<float> have [[texture(2)]], texture2d<float,access::write> o [[texture(3)]], constant uint& u [[buffer(0)]], uint2 g [[thread_position_in_grid]]) {
+  float2 uv=(float2(g)+0.5)/float2(o.get_width(),o.get_height()); o.write(float4(i.read(g).rgb+bic(want,uv)-bic(have,uv),1),g);
+}
+// 1: quarter turn clockwise, 2: half turn, 3: quarter turn anticlockwise
+kernel void turnK(texture2d<float> i [[texture(0)]], texture2d<float,access::write> o [[texture(1)]], constant uint& t [[buffer(0)]], uint2 g [[thread_position_in_grid]]) {
+  uint w=i.get_width(), h=i.get_height(); o.write(i.read(t==1?uint2(g.y,h-1-g.x):t==2?uint2(w-1-g.x,h-1-g.y):uint2(w-1-g.y,g.x)),g);
+}
