@@ -21,19 +21,29 @@ struct Settings: Codable, Equatable {
   var strength = 0.85, recover = 0.6, denoise = 0.15, clean = 0.0, sharpen = 0.35, dehalo = 0.8
   var clarity = 0.15, contrast = 0.0, vibrance = 0.0, grain = 0.08, stability = 0.5
   var fps = 0.0, slowmo = 1, codec: Codec = .hevc, bitrate = 0.5, cool = false
+  /// Instagram upload format, colours held to the source, and per-clip clean-up levels.
+  var reel = false, lockColor = false, auto = false
+  /// Fills in what the Instagram format decides for itself.
+  func resolved(hdr: Bool) -> Settings { guard reel else { return self }; var s = self; s.size = .hd; s.codec = hdr ? .hevc10 : .h264; s.fps = min(s.fps, 60); return s }
   func outSize(_ w: Int, _ h: Int) -> (Int, Int) {
     let short = Double(min(w, h)); var k = 1.0
     switch size { case .same: k = 1; case .hd: k = 1080 / short; case .uhd: k = 2160 / short; case .uhd8: k = 4320 / short; case .x2: k = 2; case .x4: k = 4 }
-    k = min(k, 8192 / Double(max(w, h)))
+    k = min(k, (reel ? Reel.maxSide : 8192) / Double(max(w, h)))
     return (Int((Double(w) * k / 2).rounded()) * 2, Int((Double(h) * k / 2).rounded()) * 2)
   }
-  func bitsPerSecond(_ w: Int, _ h: Int, _ fps: Double) -> Double {
+  func bitsPerSecond(_ w: Int, _ h: Int, _ fps: Double, _ seconds: Double) -> Double {
+    if reel { return min(Reel.average, Reel.maxBytes * 8 / max(1, seconds) - Reel.audio) }
     let bpp = 0.05 * pow(5.0, bitrate) * (codec == .h264 ? 1.4 : 1); return codec == .prores ? Double(w * h) * fps * 3.5 : Double(w * h) * pow(fps / 30, 0.7) * 30 * bpp
   }
 }
+/// Meta's published limits for a Reel upload (Instagram Platform docs, IG User Media, "Reel Specifications", read December 2026).
+enum Reel { static let maxSide = 1920.0, peak = 25e6, average = 22e6, maxBytes = 285e6, audio = 256e3, seconds = 3.0...900.0
+  static let rates: [(Double, CMTime)] = [(24000 / 1001, CMTime(value: 1001, timescale: 24000)), (24, CMTime(value: 1, timescale: 24)), (25, CMTime(value: 1, timescale: 25)), (30000 / 1001, CMTime(value: 1001, timescale: 30000)), (30, CMTime(value: 1, timescale: 30)), (50, CMTime(value: 1, timescale: 50)), (60000 / 1001, CMTime(value: 1001, timescale: 60000)), (60, CMTime(value: 1, timescale: 60))]
+  /// Constant frame rate nearest to the clip's own, inside Instagram's 23 to 60 range.
+  static func rate(_ f: Double) -> (Double, CMTime) { f < 23 ? rates[4] : rates.min { abs($0.0 - f) < abs($1.0 - f) }! } }
 struct Preset: Identifiable { let name: String, icon: String, note: String; let s: Settings; var id: String { name } }
 let presets: [Preset] = [
-  Preset(name: "Instagram Reel", icon: "sparkles.rectangle.stack", note: "AI detail, finished at 1080p for upload", s: { var s = Settings(); s.size = .hd; s.sharpen = 0.45; s.clarity = 0.2; s.vibrance = 0.1; s.grain = 0.04; s.bitrate = 0.9; return s }()),
+  Preset(name: "Instagram Reel", icon: "sparkles.rectangle.stack", note: "One click: natural AI detail, original colours, and the format Instagram asks for", s: { var s = Settings(); s.quality = .best; s.size = .hd; s.strength = 0.5; s.recover = 0.8; s.sharpen = 0.35; s.clarity = 0.1; s.grain = 0; s.reel = true; s.lockColor = true; s.auto = true; return s }()),
   Preset(name: "4K Enhance", icon: "4k.tv", note: "Everyday choice for stock clips", s: Settings()),
   Preset(name: "8K Max", icon: "wand.and.stars", note: "Highest detail, slowest", s: { var s = Settings(); s.size = .uhd8; s.quality = .best; return s }()),
   Preset(name: "Fix Old / Noisy", icon: "bandage", note: "Cleans blocks and grain first", s: { var s = Settings(); s.denoise = 0.6; s.clean = 0.5; s.strength = 1; s.recover = 0.15; s.stability = 0.8; return s }()),
@@ -64,7 +74,7 @@ final class GPU: @unchecked Sendable {
     CVMetalTextureCacheCreate(nil, nil, d, nil, &cache)
   }
   private var keep: [(MTLComputeCommandEncoder, Img)] = []
-  private func hold(_ e: MTLComputeCommandEncoder, _ i: Img) { lock.lock(); keep.append((e, i)); lock.unlock() }
+  func hold(_ e: MTLComputeCommandEncoder, _ i: Img) { lock.lock(); keep.append((e, i)); lock.unlock() }
   private func release(_ e: MTLComputeCommandEncoder) { lock.lock(); keep.removeAll { $0.0 === e }; lock.unlock() }
   func half(_ w: Int, _ h: Int) throws -> Img {
     lock.lock(); let key = w << 16 | h; var pool = pools[key]
@@ -94,10 +104,12 @@ final class GPU: @unchecked Sendable {
     let m = try half(w, i.h), o = try half(w, h); hold(e, m); go(e, "resizeAxis", [i.tex, m.tex], UInt32(0), (w, i.h)); go(e, "resizeAxis", [m.tex, o.tex], UInt32(1), (w, h)); return o
   }
 }
+/// Unlabelled video follows the usual rule: BT.601 for standard definition, BT.709 above it.
+func matrixName(_ pb: CVPixelBuffer) -> String { CVBufferCopyAttachment(pb, kCVImageBufferYCbCrMatrixKey, nil) as? String ?? ((min(CVPixelBufferGetWidth(pb), CVPixelBufferGetHeight(pb)) <= 576 ? kCVImageBufferYCbCrMatrix_ITU_R_601_4 : kCVImageBufferYCbCrMatrix_ITU_R_709_2) as String) }
 func matrix(_ pb: CVPixelBuffer) -> ColorP {
-  switch CVBufferCopyAttachment(pb, kCVImageBufferYCbCrMatrixKey, nil) as? String {
-  case .some(let m) where m == kCVImageBufferYCbCrMatrix_ITU_R_601_4 as String: return ColorP(kr: 0.299, kb: 0.114)
-  case .some(let m) where m == kCVImageBufferYCbCrMatrix_ITU_R_2020 as String: return ColorP(kr: 0.2627, kb: 0.0593)
+  switch matrixName(pb) {
+  case let m where m == kCVImageBufferYCbCrMatrix_ITU_R_601_4 as String: return ColorP(kr: 0.299, kb: 0.114)
+  case let m where m == kCVImageBufferYCbCrMatrix_ITU_R_2020 as String: return ColorP(kr: 0.2627, kb: 0.0593)
   default: return ColorP(kr: 0.2126, kb: 0.0722) }
 }
 

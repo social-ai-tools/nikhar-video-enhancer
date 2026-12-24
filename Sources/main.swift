@@ -14,6 +14,8 @@ if argv.count > 2, argv[1] == "--cli" {
     if let z = val("--size") { guard let q = OutSize.allCases.first(where: { $0.rawValue == z }) else { throw AppError("Sizes: \(OutSize.allCases.map(\.rawValue))") }; s.size = q }
     if let c = val("--codec") { guard let q = Codec.allCases.first(where: { $0.rawValue == c }) else { throw AppError("Codecs: \(Codec.allCases.map(\.rawValue))") }; s.codec = q }
     if let f = val("--fps").flatMap(Double.init) { s.fps = f }; if let f = val("--slow").flatMap(Int.init) { s.slowmo = f }; if let f = val("--denoise").flatMap(Double.init) { s.denoise = f }
+    // `--set sharpen=0.3,grain=0` changes any numeric or on/off setting
+    if let kv = val("--set") { var d = try JSONSerialization.jsonObject(with: JSONEncoder().encode(s)) as! [String: Any]; for p in kv.split(separator: ",") { let q = p.split(separator: "=").map(String.init); guard q.count == 2, d[q[0]] != nil else { throw AppError("Unknown setting \(p)") }; d[q[0]] = q[1] == "true" ? true : q[1] == "false" ? false : Double(q[1]) as Any? ?? q[1] }; s = try JSONDecoder().decode(Settings.self, from: JSONSerialization.data(withJSONObject: d)) }
     if argv.contains("--best") { s.quality = .best }
     if argv.contains("--auto") { s = try await analyse(u, i, base: s); print("auto: denoise \(s.denoise) clean \(s.clean) sharpen \(s.sharpen) recover \(s.recover)") }
     let dir = val("--out").map { URL(fileURLWithPath: $0) }
