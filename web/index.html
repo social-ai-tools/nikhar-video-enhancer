@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nikhar Video Enhancer</title>
+<meta name="description" content="Upscale and sharpen video with AI in your browser. Files stay on your device."><meta name="theme-color" content="#111"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.json"><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><img src="icon.png" alt="" width="34" height="34"><h1>Nikhar <span>Video Enhancer</span></h1><nav><a href="#mac">Mac app</a><a href="https://github.com/social-ai-tools/nikhar-video-enhancer">Source code</a></nav></header>
+<main>
+<section id="stage" aria-label="Preview">
+  <label id="drop" for="file"><strong>Drop a video here</strong><span>or tap to choose an MP4, MOV or WebM file</span><em>Your video stays on this device. Nothing is uploaded.</em></label><input id="file" type="file" accept="video/*,.mov,.mp4,.webm,.mkv">
+  <div id="view" hidden><canvas id="before"></canvas><canvas id="after"></canvas><i id="line" role="slider" tabindex="0" aria-label="Compare original and enhanced" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></i></div>
+  <b class="tag l" hidden>Original</b><b class="tag r" hidden>Enhanced</b><p id="msg" role="status" hidden></p>
+  <div id="bar" hidden><input id="time" type="range" min="0" max="1" step="0.01" value="0" aria-label="Preview position"><output id="clock"></output><button id="change" type="button">Change video</button></div>
+</section>
+<form id="panel" onsubmit="return false">
+  <fieldset><legend>Preset</legend><div class="chips" id="presets"></div></fieldset>
+  <fieldset><legend>Engine</legend><div class="seg"><label><input type="radio" name="engine" value="detail" checked><span>Detail AI</span></label><label><input type="radio" name="engine" value="turbo"><span>Turbo</span></label></div><p class="hint">Detail AI rebuilds edges and texture. Turbo only sharpens, so it runs on almost any device.</p><label class="row"><span>Best quality (up to 4× slower)</span><input type="checkbox" name="best"></label></fieldset>
+  <fieldset><legend>Adjust</legend><div id="sliders"></div></fieldset>
+  <fieldset><legend>Output</legend><label class="row"><span>Size</span><select name="size"><option value="1080">Full HD (1080p)</option><option value="2160">4K</option><option value="0">Original size</option></select></label></fieldset>
+  <div id="go"><p id="dims">Choose a video to begin.</p><button id="export" type="button" disabled>Export video</button><div id="prog" hidden><progress max="1" value="0"></progress><p id="eta"></p></div><a id="save" hidden>Save enhanced video</a></div>
+</form>
+</main>
+<section id="mac"><h2>Faster on a Mac</h2><p>The free Mac app uses the Neural Engine, goes up to 8K, and adds noise reduction, 60 fps and slow motion. It needs macOS 14 or newer.</p><a class="btn" href="https://github.com/social-ai-tools/nikhar-video-enhancer/raw/main/downloads/Nikhar-mac.zip">Download for Mac (3 MB)</a><p class="hint">The app is not yet registered with Apple, so macOS blocks the first launch. Open it once, then go to System Settings, Privacy &amp; Security, and choose Open Anyway.</p></section>
+<footer>Open source. Uses <a href="Real-ESRGAN-LICENSE.txt">Real-ESRGAN</a> and <a href="https://mediabunny.dev">Mediabunny</a> (<a href="mediabunny-LICENSE.txt">licence</a>).</footer>
+<script type="module" src="app.js"></script></body></html>
