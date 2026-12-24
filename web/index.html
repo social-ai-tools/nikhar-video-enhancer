@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nikhar Video Enhancer</title>
-<meta name="description" content="Upscale and sharpen video with AI in your browser. Files stay on your device."><meta name="theme-color" content="#111"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.json"><link rel="stylesheet" href="style.css"></head>
+<meta name="description" content="Upscale and sharpen video with AI in your browser. Files stay on your device."><meta name="theme-color" content="#111"><link rel="icon" href="favicon.ico" sizes="48x48"><link rel="icon" href="icon.png" type="image/png" sizes="512x512"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.json"><link rel="stylesheet" href="style.css"></head>
 <body>
 <header><img src="icon.png" alt="" width="34" height="34"><h1>Nikhar <span>Video Enhancer</span></h1><nav><a href="#mac">Mac app</a><a href="https://github.com/social-ai-tools/nikhar-video-enhancer">Source code</a></nav></header>
 <main>
@@ -13,8 +13,8 @@
 <form id="panel" onsubmit="return false">
   <fieldset><legend>Preset</legend><div class="chips" id="presets"></div></fieldset>
   <fieldset><legend>Engine</legend><div class="seg"><label><input type="radio" name="engine" value="detail" checked><span>Detail AI</span></label><label><input type="radio" name="engine" value="turbo"><span>Turbo</span></label></div><p class="hint">Detail AI rebuilds edges and texture. Turbo only sharpens, so it runs on almost any device.</p><label class="row"><span>Best quality (up to 4× slower)</span><input type="checkbox" name="best"></label></fieldset>
-  <fieldset><legend>Adjust</legend><div id="sliders"></div></fieldset>
-  <fieldset><legend>Output</legend><label class="row"><span>Size</span><select name="size"><option value="1080">Full HD (1080p)</option><option value="2160">4K</option><option value="0">Original size</option></select></label></fieldset>
+  <fieldset><legend>Adjust</legend><label class="row"><span>Keep original colours</span><input type="checkbox" name="lock"></label><div id="sliders"></div></fieldset>
+  <fieldset><legend>Output</legend><label class="row"><span>Size</span><select name="size"><option value="reel">Instagram Reel</option><option value="1080">Full HD (1080p)</option><option value="2160">4K</option><option value="0">Original size</option></select></label><p class="hint" id="reelnote">Saved as H.264 at about 20 Mb/s with an even frame rate, inside Meta's published Reels limits. Instagram still compresses every upload; this gives it the best file to start from.</p></fieldset>
   <div id="go"><p id="dims">Choose a video to begin.</p><button id="export" type="button" disabled>Export video</button><div id="prog" hidden><progress max="1" value="0"></progress><p id="eta"></p></div><a id="save" hidden>Save enhanced video</a></div>
 </form>
 </main>

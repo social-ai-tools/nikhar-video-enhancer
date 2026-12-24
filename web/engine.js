@@ -41,14 +41,15 @@ fn cub(y:f32)->f32{let x=abs(y);if(x<1){return(1.5*x-2.5)*x*x+1;}if(x<2){return(
 @compute @workgroup_size(8,8)fn main(@builtin(global_invocation_id)g:vec3u){let n=vec2f(textureDimensions(I));let m=vec2f(textureDimensions(O));if(f32(g.x)>=m.x||f32(g.y)>=m.y){return;}let r=max(n/m,vec2f(1));let c=(vec2f(g.xy)+0.5)*n/m-0.5;let a=vec2i(ceil(c-2*r));let b=vec2i(floor(c+2*r));var s=vec3f();var t=0.0;
 for(var y=a.y;y<=b.y;y++){let wy=cub((f32(y)-c.y)/r.y);for(var x=a.x;x<=b.x;x++){let w=wy*cub((f32(x)-c.x)/r.x);s+=w*textureLoad(I,clamp(vec2i(x,y),vec2i(0),vec2i(n)-1),0).rgb;t+=w;}}textureStore(O,g.xy,vec4f(s/t,1));}`)
     this.fmt = navigator.gpu.getPreferredCanvasFormat()
-    const fm = dev.createShaderModule({ code: `struct F{size:vec2f,strength:f32,recover:f32,sharpen:f32,clarity:f32,vibrance:f32,grain:f32,radius:f32,seed:f32,reduced:f32,x:f32};
-@group(0)@binding(0)var<uniform>p:F;@group(0)@binding(1)var s:sampler;@group(0)@binding(2)var ai:texture_2d<f32>;@group(0)@binding(3)var src:texture_2d<f32>;@group(0)@binding(4)var work:texture_2d<f32>;
+    const fm = dev.createShaderModule({ code: `struct F{size:vec2f,strength:f32,recover:f32,sharpen:f32,clarity:f32,vibrance:f32,grain:f32,radius:f32,seed:f32,reduced:f32,lock:f32};
+@group(0)@binding(0)var<uniform>p:F;@group(0)@binding(1)var s:sampler;@group(0)@binding(2)var ai:texture_2d<f32>;@group(0)@binding(3)var src:texture_2d<f32>;@group(0)@binding(4)var work:texture_2d<f32>;@group(0)@binding(5)var want:texture_2d<f32>;@group(0)@binding(6)var have:texture_2d<f32>;
 @vertex fn vs(@builtin(vertex_index)i:u32)->@builtin(position)vec4f{return vec4f(f32(i&1)*4-1,f32(i>>1)*4-1,0,1);}
 fn lu(c:vec3f)->f32{return dot(c,vec3f(.2126,.7152,.0722));}fn A(u:vec2f)->vec3f{return textureSampleLevel(ai,s,u,0).rgb;}
 fn bic(t:texture_2d<f32>,uv:vec2f)->vec3f{let z=vec2f(textureDimensions(t));let q=uv*z;let c=floor(q-.5)+.5;let f=q-c;let w0=f*(-.5+f*(1-.5*f));let w1=1+f*f*(-2.5+1.5*f);let w2=f*(.5+f*(2-1.5*f));let w3=f*f*(-.5+.5*f);let w=w1+w2;let a=(c-1)/z;let b=(c+w2/w)/z;let d=(c+2)/z;
 return (textureSampleLevel(t,s,a,0).rgb*w0.x+textureSampleLevel(t,s,vec2f(b.x,a.y),0).rgb*w.x+textureSampleLevel(t,s,vec2f(d.x,a.y),0).rgb*w3.x)*w0.y+(textureSampleLevel(t,s,vec2f(a.x,b.y),0).rgb*w0.x+textureSampleLevel(t,s,b,0).rgb*w.x+textureSampleLevel(t,s,vec2f(d.x,b.y),0).rgb*w3.x)*w.y+(textureSampleLevel(t,s,vec2f(a.x,d.y),0).rgb*w0.x+textureSampleLevel(t,s,vec2f(b.x,d.y),0).rgb*w.x+textureSampleLevel(t,s,d,0).rgb*w3.x)*w3.y;}
 fn hash(q:vec2u,e:u32)->f32{var h=q.x*374761393u+q.y*668265263u+e*2246822519u;h=(h^(h>>13))*1274126177u;h^=h>>16;return f32(h&0xffffffu)/16777216;}
 @fragment fn fs(@builtin(position)g:vec4f)->@location(0)vec4f{let uv=g.xy/p.size;let px=p.radius/p.size;let a=A(uv);let su=bic(src,uv);var c=mix(su,a,p.strength);if(p.reduced>.5){c+=p.recover*(su-bic(work,uv));}else{c=mix(c,su,p.recover*.6);}
+if(p.lock>0){c+=p.lock*(bic(want,uv)-bic(have,uv));}
 let l0=lu(a);var lo=l0;var hi=l0;var s1=0.0;var s2=0.0;for(var k=0;k<8;k++){let t=f32(k)*.785398;let d=vec2f(cos(t),sin(t));let v=lu(A(uv+d*px));s1+=v;lo=min(lo,v);hi=max(hi,v);s2+=lu(A(uv+d*px*2.6));}s1/=8;s2/=8;let r=hi-lo;let m=p.sharpen*(.35+.65*smoothstep(.008,.06,r));let o=.02*(.3+r);c+=clamp(l0+m*(1.5*(l0-s1)+.7*(s1-s2)),lo-o,hi+o)-l0;
 if(p.clarity>0){var b=0.0;for(var k=0;k<12;k++){let t=f32(k)*.5236+.26;b+=lu(textureSampleLevel(work,s,uv+vec2f(cos(t),sin(t))*px*select(30.0,14.0,(k&1)==1),0).rgb);}let d=l0-b/12;c+=p.clarity*.45*d*exp(-d*d*18);}
 if(p.vibrance>0){let x=max(c.r,max(c.g,c.b));let n=min(c.r,min(c.g,c.b));c=mix(vec3f(lu(c)),c,1+p.vibrance*.6*(1-clamp(x-n,0,1)));}
@@ -80,9 +81,13 @@ return vec4f(clamp(c,vec3f(0),vec3f(1)),1);}` })
           if (i == 34) { q.setPipeline(this.shuffle); q.setBindGroup(0, this.bind('sh', this.shuffle, [U, { buffer: this.feat[1] }, work.createView(), ai.createView()])); q.dispatchWorkgroups(Math.ceil((x1 - x0) / 8), Math.ceil((y1 - y0) / 8)) }
           q.end(); d.queue.submit([e.finish()]) }
         await d.queue.onSubmittedWorkDone() } }
+    // colour lock: the wide-area difference between source and AI picture is added back
+    let want = S, have = S; const lock = s.lock && !turbo ? s.strength * (work.width < w ? 1 : 1 - s.recover * .6) : 0
+    if (lock) { const lw = Math.max(2, out.width >> 4), lh = Math.max(2, out.height >> 4), e = d.createCommandEncoder(), q = e.beginComputePass(); q.setPipeline(this.down); want = this.texture('want', lw, lh, 'rgba16float', T.STORAGE_BINDING); have = this.texture('have', lw, lh, 'rgba16float', T.STORAGE_BINDING)
+      for (const [k, a, b] of [['lw', S, want], ['lh', ai, have]]) { q.setBindGroup(0, this.bind(k, this.down, [a.createView(), b.createView()])); q.dispatchWorkgroups(Math.ceil(lw / 8), Math.ceil(lh / 8)) } q.end(); d.queue.submit([e.finish()]) }
     if (out.ctxGPU?.device !== d) { const c = out.getContext('webgpu'); c.configure({ device: d, format: this.fmt, alphaMode: 'opaque' }); out.ctxGPU = { c, device: d } }
-    const m = Math.max(1, Math.min(out.width, out.height) / 1080); d.queue.writeBuffer(this.fu, 0, new Float32Array([out.width, out.height, turbo ? 1 : s.strength, turbo ? 0 : s.recover, s.sharpen, s.clarity, s.vibrance, s.grain, m * (turbo ? 1 : .8), ++this.seed % 65536, work.width < w ? 1 : 0, 0]))
+    const m = Math.max(1, Math.min(out.width, out.height) / 1080); d.queue.writeBuffer(this.fu, 0, new Float32Array([out.width, out.height, turbo ? 1 : s.strength, turbo ? 0 : s.recover, s.sharpen, s.clarity, s.vibrance, s.grain, m * (turbo ? 1 : .8), ++this.seed % 65536, work.width < w ? 1 : 0, lock]))
     const e = d.createCommandEncoder(), q = e.beginRenderPass({ colorAttachments: [{ view: out.ctxGPU.c.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store' }] }); q.setPipeline(this.fin)
-    q.setBindGroup(0, this.bind(turbo ? 'ft' : 'fa', this.fin, [{ buffer: this.fu }, this.samp, ai.createView(), S.createView(), work.createView()])); q.draw(3); q.end(); d.queue.submit([e.finish()])
+    q.setBindGroup(0, this.bind(turbo ? 'ft' : lock ? 'fl' : 'fa', this.fin, [{ buffer: this.fu }, this.samp, ai.createView(), S.createView(), work.createView(), want.createView(), have.createView()])); q.draw(3); q.end(); d.queue.submit([e.finish()])
   }
 }
