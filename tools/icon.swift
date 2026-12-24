@@ -1,10 +1,14 @@
 import AppKit
-// draws the app icon: a frame that turns from soft to crisp
-let n=1024.0, r=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:1024,pixelsHigh:1024,bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
-NSGraphicsContext.current=NSGraphicsContext(bitmapImageRep:r)
-let bg=NSBezierPath(roundedRect:NSRect(x:100,y:100,width:824,height:824),xRadius:185,yRadius:185); NSGradient(starting:NSColor(white:0.17,alpha:1),ending:NSColor(white:0.05,alpha:1))!.draw(in:bg,angle:-90); bg.addClip()
-func hills(_ c:[NSColor]){ c[0].setFill(); NSBezierPath(ovalIn:NSRect(x:590,y:590,width:150,height:150)).fill(); for (i,(x,h)) in [(330.0,430.0),(640,340)].enumerated(){ c[i+1].setFill(); let p=NSBezierPath(); p.move(to:NSPoint(x:x-330,y:270)); p.line(to:NSPoint(x:x,y:270+h)); p.line(to:NSPoint(x:x+330,y:270)); p.close(); p.fill() } }
-let o=NSColor(red:1,green:0.62,blue:0.26,alpha:1)
-for (x,w,c) in [(100.0,412.0,[NSColor(white:0.45,alpha:1),NSColor(white:0.32,alpha:1),NSColor(white:0.4,alpha:1)]),(512,412,[NSColor.white,o,NSColor(red:1,green:0.78,blue:0.45,alpha:1)])]{ NSGraphicsContext.saveGraphicsState(); NSBezierPath(rect:NSRect(x:x,y:100,width:w,height:824)).addClip(); hills(c); NSGraphicsContext.restoreGraphicsState() }
-NSColor.white.setFill(); NSBezierPath(rect:NSRect(x:506,y:170,width:12,height:684)).fill()
-NSGraphicsContext.current!.flushGraphics(); try r.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:CommandLine.arguments[1]))
+// Draws the icon: a play mark that turns from loose pixels into a crisp shape. usage: icon out.png [full]
+// "full" fills the whole square, for favicons; without it the picture has the margin macOS expects.
+let full=CommandLine.arguments.count>2, r=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:1024,pixelsHigh:1024,bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
+let ctx=NSGraphicsContext(bitmapImageRep:r)!; NSGraphicsContext.current=ctx
+if full { let t=NSAffineTransform(); t.translateX(by:512,yBy:512); t.scale(by:1024/824.0); t.translateX(by:-512,yBy:-512); t.concat() }
+let bg=NSBezierPath(roundedRect:NSRect(x:100,y:100,width:824,height:824),xRadius:185,yRadius:185)
+NSGradient(starting:NSColor(srgbRed:1,green:0.70,blue:0.28,alpha:1),ending:NSColor(srgbRed:0.93,green:0.33,blue:0.12,alpha:1))!.draw(in:bg,angle:-90); bg.addClip()
+let a=NSPoint(x:330,y:772), b=NSPoint(x:330,y:252), c=NSPoint(x:800,y:512), tri=NSBezierPath(); tri.move(to:a); tri.line(to:b); tri.line(to:c); tri.close(); tri.lineJoinStyle = .round; tri.lineWidth=44
+NSColor.white.set(); let s=88.0, split=506.0
+ctx.saveGraphicsState(); NSBezierPath(rect:NSRect(x:split,y:0,width:600,height:1024)).addClip(); tri.fill(); tri.stroke(); ctx.restoreGraphicsState()
+for (col,g) in [(1,8.0),(2,20.0),(3,34.0)] { let x=split-Double(col)*s; for row in -4..<4 { let y=512+Double(row)*s, m=x+s/2, h=(800-m)*260/470+22
+  if abs(y+s/2-512)<h { NSBezierPath(rect:NSRect(x:x+g/2,y:y+g/2,width:s-g,height:s-g)).fill() } } }
+ctx.flushGraphics(); try r.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:CommandLine.arguments[1]))
